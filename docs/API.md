@@ -458,6 +458,9 @@ The currently on-air program as a single [`scheduleRow`](#schedulerow) object, o
 { "live": true, "title": "…" }
 ```
 
+`live` is `true` only while TikTok confirms a broadcast is running. If the status can't be
+determined it is `false`. `title` is `""` whenever `live` is `false`.
+
 ### Playing the live stream in an app
 
 The audio stream is a **direct external Shoutcast MP3** — it lives on the Shoutcast host, **not** on `classyfm.co.id`, and this API

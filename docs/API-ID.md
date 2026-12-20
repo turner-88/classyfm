@@ -442,6 +442,9 @@ mengembalikan `{ "on_air": false }` jika tidak ada program yang sedang tayang.
 { "live": true, "title": "…" }
 ```
 
+`live` bernilai `true` hanya selama TikTok mengonfirmasi bahwa siaran sedang berlangsung. Jika statusnya tidak dapat
+dipastikan, nilainya `false`. `title` bernilai `""` setiap kali `live` bernilai `false`.
+
 ### Memutar live stream di aplikasi
 
 Aliran audio (*audio stream*) merupakan **MP3 Shoutcast eksternal** yang diakses secara langsung. *Stream* tersebut di-host pada server Shoutcast terpisah dan **bukan** pada `classyfm.co.id`, sehingga API ini tidak melakukan *proxy* atau pengalihan (*redirect*) audio. Aplikasi pemutar audio pada *mobile* dapat memutarnya **secara langsung**:

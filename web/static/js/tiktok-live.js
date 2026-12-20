@@ -5,8 +5,8 @@
 //
 // The server renders the correct state already, so this is only about the state
 // changing under a page that's been open a while. It carries no policy: the
-// endpoint's `live` is the display decision, unknown included (see
-// tiktokLiveState in internal/handlers/public). Turbo re-executes this body
+// endpoint's `live` is the display decision, with an undeterminable state already
+// reported as offline (see Service in internal/tiktok). Turbo re-executes this body
 // <script> tag on every in-site navigation (see radio.js), so the setInterval
 // loop is guarded the same way.
 (function () {

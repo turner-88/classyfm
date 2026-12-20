@@ -836,8 +836,8 @@ func (h *Handler) APIScheduleCurrent(w http.ResponseWriter, r *http.Request) {
 
 // APITikTokLive returns the TikTok card's live state.
 func (h *Handler) APITikTokLive(w http.ResponseWriter, r *http.Request) {
-	on, title := tiktokLiveState(h.tiktok.Current())
-	writeJSON(w, http.StatusOK, cacheNone, map[string]any{"live": on, "title": title})
+	st := h.tiktok.Current()
+	writeJSON(w, http.StatusOK, cacheNone, map[string]any{"live": st.Live, "title": st.Title})
 }
 
 // APIConfig is the app's bootstrap call: station identity, stream URL, and social links.

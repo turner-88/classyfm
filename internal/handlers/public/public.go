@@ -93,18 +93,17 @@ type baseData struct {
 	OGImage       string // absolute URL; blank suppresses the og:image/twitter:image tags
 	// JSONLD is a pre-marshaled RadioStation schema block (built in base(), so the
 	// template never hand-writes JSON) emitted before </head>.
-	JSONLD template.HTML
-	Instagram          string // social links for the footer (admin-managed, see /admin/media); blank hides the icon
-	Facebook           string
-	X                  string
-	YouTube            string
-	Spotify            string
-	TikTok             string
-	TikTokLive         string // derived from TikTok, not stored; see parseTikTokProfile
+	JSONLD     template.HTML
+	Instagram  string // social links for the footer (admin-managed, see /admin/media); blank hides the icon
+	Facebook   string
+	X          string
+	YouTube    string
+	Spotify    string
+	TikTok     string
+	TikTokLive string // derived from TikTok, not stored; see parseTikTokProfile
 	// TikTokLiveOn drives whether the card's live action is offered or greyed
-	// out. It is true when TikTok reports a broadcast AND when the live state
-	// can't be determined at all - see tiktokLiveState for why unknown reads as
-	// on.
+	// out. It is true only while TikTok confirms a broadcast; a state that can't
+	// be determined reads as off (see tiktok.Service).
 	TikTokLiveOn    bool
 	TikTokLiveTitle string  // the live room's own title; "" unless genuinely live
 	Ads             adSlots // admin-managed ad banners per placement slot (see /admin/ads)
@@ -230,7 +229,8 @@ func (h *Handler) base(r *http.Request, title, nav, description string) baseData
 
 	handle, liveURL := parseTikTokProfile(b.TikTok)
 	b.TikTokLive = liveURL
-	b.TikTokLiveOn, b.TikTokLiveTitle = tiktokLiveState(h.tiktok.Status(r.Context(), handle))
+	live := h.tiktok.Status(r.Context(), handle)
+	b.TikTokLiveOn, b.TikTokLiveTitle = live.Live, live.Title
 	b.Ads = h.adsForLayout(r.Context(), adPageKey(r))
 	return b
 }
@@ -334,16 +334,6 @@ func parseTikTokProfile(profile string) (handle, liveURL string) {
 	}
 	// The API wants the bare uniqueId, the URL wants the @ form.
 	return strings.TrimPrefix(at, "@"), u.Scheme + "://" + u.Host + "/" + at + "/live"
-}
-
-// tiktokLiveState turns a probe result into what the card should show. It is the
-// single place the fail-open policy lives, shared by the page render and the
-// polling endpoint: an unknown state (never probed yet, or the probe failed or
-// was blocked) offers the live action anyway. Worst case a visitor lands on
-// TikTok's own "not live" page - versus a blocked production host quietly
-// greying the button out forever, with nothing on screen to say why.
-func tiktokLiveState(st tiktok.Status) (on bool, title string) {
-	return st.Live || !st.Known, st.Title
 }
 
 // adPageKey returns the ad-targeting key for the page being rendered, derived
@@ -696,23 +686,23 @@ func (h *Handler) NowPlayingJSON(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(resp)
 }
 
-// tiktokLiveJSON is the /api/tiktok/live response shape. Live is the display
-// decision, not the raw probe result - the unknown-reads-as-live rule lives in
-// tiktokLiveState so the browser never has to know about it.
+// tiktokLiveJSON is the /api/tiktok/live response shape. Live is true
+// only while TikTok confirms a broadcast; an undeterminable state is false (see
+// tiktok.Service).
 type tiktokLiveJSON struct {
 	Live  bool   `json:"live"`
 	Title string `json:"title"`
 }
 
 // TikTokLiveJSON serves the TikTok card's live state, polled once a minute by
-// tiktok-live.js on every page. It reads the cache only: the handle was already
-// resolved and the probe already scheduled by whichever page render the poller
-// came from, so this path touches neither the database nor TikTok.
+// tiktok-live.js on every page. The handle was already resolved by whichever page
+// render the poller came from, so this path never touches the database; a stale
+// value is refreshed in the background, so it never waits on TikTok either.
 func (h *Handler) TikTokLiveJSON(w http.ResponseWriter, r *http.Request) {
-	on, title := tiktokLiveState(h.tiktok.Current())
+	st := h.tiktok.Current()
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
-	_ = json.NewEncoder(w).Encode(tiktokLiveJSON{Live: on, Title: title})
+	_ = json.NewEncoder(w).Encode(tiktokLiveJSON{Live: st.Live, Title: st.Title})
 }
 
 // Home renders the landing page: hero slideshow, the "On Air Now" band, a program
